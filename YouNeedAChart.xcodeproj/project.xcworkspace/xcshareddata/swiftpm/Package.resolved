@@ -1,0 +1,15 @@
+{
+  "originHash" : "1352dd95a63e00b098647658221645b983bf23d9eb0af8232b8c08bcd7b6646c",
+  "pins" : [
+    {
+      "identity" : "swiftynab",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/andrebocchini/swiftynab.git",
+      "state" : {
+        "revision" : "ea0850e15de626215ac1c84b1efd2100cd5e89d9",
+        "version" : "5.1.0"
+      }
+    }
+  ],
+  "version" : 3
+}
