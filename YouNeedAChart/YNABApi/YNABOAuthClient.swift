@@ -66,7 +66,7 @@ extension YNABOAuthClient: DependencyKey {
 
 private extension YNABOAuthClient {
     static func exchange(code: String, verifier: String, now: Date) async throws -> YNABTokens {
-        var request = URLRequest(url: Configuration.API.refreshURL)
+        var request = URLRequest(url: Configuration.API.tokenURL)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONEncoder().encode(["code": code, "code_verifier": verifier])
