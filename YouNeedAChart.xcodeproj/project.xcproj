@@ -69,10 +69,6 @@
           "product-name": "DependenciesMacros",
           "build-phase": { "build-phase": "frameworks" },
         }, {
-          "package": "swift-dependencies",
-          "product-name": "DependenciesTestSupport",
-          "build-phase": { "build-phase": "frameworks" },
-        }, {
           "package": "swiftynab",
           "product-name": "SwiftYNAB",
           "build-phase": { "build-phase": "frameworks" },
