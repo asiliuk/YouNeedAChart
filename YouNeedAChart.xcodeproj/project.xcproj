@@ -17,6 +17,12 @@
       "version": {
         "up-to-next-major-version": "5.1.0",
       },
+    }, {
+      "kind": "remote",
+      "repository": "https://github.com/pointfreeco/swift-dependencies.git",
+      "version": {
+        "up-to-next-major-version": "1.17.2",
+      },
     },
   ],
   "files": [
@@ -55,6 +61,18 @@
       ],
       "package-product-members": [
         {
+          "package": "swift-dependencies",
+          "product-name": "Dependencies",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "package": "swift-dependencies",
+          "product-name": "DependenciesMacros",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "package": "swift-dependencies",
+          "product-name": "DependenciesTestSupport",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
           "package": "swiftynab",
           "product-name": "SwiftYNAB",
           "build-phase": { "build-phase": "frameworks" },
