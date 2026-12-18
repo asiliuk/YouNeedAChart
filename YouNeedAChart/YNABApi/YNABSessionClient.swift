@@ -3,70 +3,95 @@ import Dependencies
 import DependenciesMacros
 import SwiftUI
 import AuthenticationServices
+import SwiftYNAB
 
-@DependencyClient
-struct YNABSessionClient {
-    enum Error: Swift.Error { case signedOut }
+enum YNABSessionClientError: Swift.Error { case signedOut }
 
-    var isSignedIn: () -> Bool = { false }
-    var accessToken: () async throws -> String
-    var login: @MainActor (WebAuthenticationSession) async throws -> Void
-    var logout: () -> Void
+protocol YNABSessionClient {
+    var isSignedIn: Bool { get }
+    @MainActor func login(_: WebAuthenticationSession) async throws
+    func logout()
+
+    func perform<V: Sendable>(_ body: (YNAB) async throws -> V) async throws -> V
 }
+
+// MARK: - DependencyValues
 
 extension DependencyValues {
     var ynabSession: YNABSessionClient {
-        get { self[YNABSessionClient.self] }
-        set { self[YNABSessionClient.self] = newValue }
+        get { self[YNABSessionClientKey.self] }
+        set { self[YNABSessionClientKey.self] = newValue }
     }
 }
 
-extension YNABSessionClient: DependencyKey {
-    static var liveValue: Self {
+private enum YNABSessionClientKey: DependencyKey {
+    static var liveValue: any YNABSessionClient {
         @Dependency(\.ynabOAuthClient) var oauth
         @Dependency(\.ynabTokensClient) var storage
         @Dependency(\.date) var date
-        let refresher = Refresher()
+        return LiveYNABSessionClient(oauth: oauth, storage: storage, date: date)
+    }
 
-        @Sendable func isFresh(_ tokens: YNABTokens) -> Bool {
-            tokens.expiresAt > date.now.addingTimeInterval(60)
-        }
+    static let testValue: any YNABSessionClient = UnimplementedYNABSessionClient()
+    static let previewValue: any YNABSessionClient = UnimplementedYNABSessionClient()
+}
 
-        return Self(
-            isSignedIn: {
-                storage.load() != nil
-            },
-            accessToken: {
-                guard let tokens = storage.load() else { throw Error.signedOut }
-                if isFresh(tokens) { return tokens.accessToken }
+// MARK: - LiveYNABSessionClient
 
-                do {
-                    let tokens = try await refresher.run {
-                        // Re-read: a refresh may have finished while we waited.
-                        guard let current = storage.load() else { throw Error.signedOut }
-                        if isFresh(current) { return current }
+private struct LiveYNABSessionClient: YNABSessionClient {
+    let oauth: YNABOAuthClient
+    let storage: YNABTokensClient
+    let date: DateGenerator
+    private let refresher = Refresher()
 
-                        // Refresh and save new token
-                        let new = try await oauth.refresh(current.refreshToken)
-                        try storage.save(new)
-                        return new
-                    }
-                    return tokens.accessToken
-                } catch YNABOAuthClient.Error.refreshTokenRejected {
-                    storage.clear()
-                    throw Error.signedOut
-                }
-            },
-            login: { webAuth in
-                let token = try await oauth.login(webAuth)
-                try storage.save(token)
-            },
-            logout: {
-                storage.clear()
-            }
-        )
+    var isSignedIn: Bool {
+        storage.load() != nil
+    }
+
+    func login(_ webAuth: WebAuthenticationSession) async throws {
+        let token = try await oauth.login(webAuth)
+        try storage.save(token)
+    }
+
+    func logout() {
+        storage.clear()
+    }
+
+    func perform<V>(_ body: nonisolated(nonsending) (YNAB) async throws -> V) async throws -> V where V : Sendable {
+        let token = try await accessToken()
+        return try await body(YNAB(accessToken: token))
     }
 }
+
+private extension LiveYNABSessionClient {
+    func isFresh(_ tokens: YNABTokens) -> Bool {
+        tokens.expiresAt > date.now.addingTimeInterval(60)
+    }
+
+    func accessToken() async throws -> String {
+        guard let tokens = storage.load() else { throw YNABSessionClientError.signedOut }
+        if isFresh(tokens) { return tokens.accessToken }
+
+        do {
+            let tokens = try await refresher.run {
+                // Re-read: a refresh may have finished while we waited.
+                guard let current = storage.load() else { throw YNABSessionClientError.signedOut }
+                if isFresh(current) { return current }
+
+                // Refresh and save new token
+                let new = try await oauth.refresh(current.refreshToken)
+                try storage.save(new)
+                return new
+            }
+            return tokens.accessToken
+        } catch YNABOAuthClient.Error.refreshTokenRejected {
+            storage.clear()
+            throw YNABSessionClientError.signedOut
+        }
+    }
+}
+
+// MARK: - Refresher
 
 /// Makes concurrent callers share one refresh. Refresh tokens can be single use.
 private actor Refresher {
@@ -78,5 +103,27 @@ private actor Refresher {
         self.task = task
         defer { self.task = nil }
         return try await task.value
+    }
+}
+
+// MARK: - Unimplemented
+
+private struct UnimplementedYNABSessionClient: YNABSessionClient {
+    var isSignedIn: Bool {
+        unimplemented("YNABSessionClient.isSignedIn")
+        return false
+    }
+
+    func login(_: WebAuthenticationSession) async throws {
+        unimplemented("YNABSessionClient.login")
+    }
+    
+    func logout() {
+        unimplemented("YNABSessionClient.logout")
+    }
+
+    func perform<V>(_ body: nonisolated(nonsending) (YNAB) async throws -> V) async throws -> V where V : Sendable {
+        unimplemented("YNABSessionClient.perform")
+        fatalError()
     }
 }
