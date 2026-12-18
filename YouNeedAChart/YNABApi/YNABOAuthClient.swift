@@ -12,10 +12,18 @@ struct YNABOAuthClient {
         case invalidCallback
         case stateMismatch
         case tokenExchangeFailed(statusCode: Int?)
+        /// - Important: User should login again
+        case refreshTokenRejected
+        case refreshFailed(statusCode: Int?)
     }
 
-    /// Runs the full sign-in flow, stores the tokens in the Keychain and returns them.
-    var login: (WebAuthenticationSession) async throws -> YNABTokens
+    /// Runs the interactive sign-in and exchanges the code for tokens.
+    /// Doesn't store them; the caller does.
+    var login: @MainActor (WebAuthenticationSession) async throws -> YNABTokens
+
+    /// Exchanges a refresh token for a new token pair. Save both new tokens.
+    /// Throws ``Error/refreshTokenRejected`` if the user must sign in again.
+    var refresh: (_ refreshToken: String) async throws -> YNABTokens
 }
 
 extension DependencyValues {
@@ -29,12 +37,13 @@ extension YNABOAuthClient: DependencyKey {
     static var liveValue: YNABOAuthClient {
         @Dependency(\.ynabTokensClient) var tokensClient
         @Dependency(\.date.now) var now
+        @Dependency(\.urlSession) var urlSession
 
         return YNABOAuthClient(
             login: { webAuth in
-                let state = randomURLSafeString()
-                let verifier = randomURLSafeString()
-                let challenge = base64URL(Data(SHA256.hash(data: Data(verifier.utf8))))
+                let state = String.randomURLSafeString()
+                let verifier = String.randomURLSafeString()
+                let challenge = String.base64URL(Data(SHA256.hash(data: Data(verifier.utf8))))
 
                 // Throws ASWebAuthenticationSessionError.canceledLogin if the user closes the sheet.
                 let callback = try await webAuth.authenticate(
@@ -53,44 +62,81 @@ extension YNABOAuthClient: DependencyKey {
                     throw Error.invalidCallback
                 }
 
-                let tokens = try await exchange(code: code, verifier: verifier, now: now)
+                let (data, response) = try await urlSession.post(Configuration.API.tokenURL, ["code": code, "code_verifier": verifier])
+                guard response?.statusCode == 200 else {
+                    throw Error.tokenExchangeFailed(statusCode: response?.statusCode)
+                }
+
+                let tokensResponse = try TokensResponse.from(data: data)
+                let tokens = YNABTokens.from(tokens: tokensResponse, now: now)
+
                 try tokensClient.save(tokens)
 
                 return tokens
+            },
+            refresh: { token in
+                let (data, response) = try await urlSession.post(Configuration.API.refreshURL, ["refresh_token": token])
+
+                switch response?.statusCode {
+                case 200:
+                    let response = try TokensResponse.from(data: data)
+                    return YNABTokens.from(tokens: response, now: now)
+                case 400, 401:
+                    struct ErrorBody: Decodable { let error: String }
+                    let code = try? JSONDecoder().decode(ErrorBody.self, from: data).error
+                    if code == "invalid_grant" {
+                        throw Error.refreshTokenRejected
+                    } else {
+                        fallthrough
+                    }
+                default:
+                    throw Error.refreshFailed(statusCode: response?.statusCode)   // 5xx, rate limit, Worker down
+                }
             }
+        )
+    }
+}
+
+// MARK: - TokensResponse
+
+private extension YNABOAuthClient {
+    struct TokensResponse: Decodable {
+        let accessToken: String
+        let refreshToken: String
+        let expiresIn: TimeInterval
+
+        static func from(data: Data) throws -> Self {
+            let decoder = JSONDecoder()
+            decoder.keyDecodingStrategy = .convertFromSnakeCase
+            return try decoder.decode(Self.self, from: data)
+        }
+    }
+}
+
+private extension YNABTokens {
+    static func from(tokens: YNABOAuthClient.TokensResponse, now: Date) -> Self {
+        return YNABTokens(
+            accessToken: tokens.accessToken,
+            refreshToken: tokens.refreshToken,
+            expiresAt: now.addingTimeInterval(tokens.expiresIn)
         )
     }
 }
 
 // MARK: - Helpers
 
-private extension YNABOAuthClient {
-    static func exchange(code: String, verifier: String, now: Date) async throws -> YNABTokens {
-        var request = URLRequest(url: Configuration.API.tokenURL)
+private extension URLSession {
+    func post(_ url: URL, _ body: [String: String]) async throws -> (Data, HTTPURLResponse?) {
+        var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONEncoder().encode(["code": code, "code_verifier": verifier])
-
-        let (data, response) = try await URLSession.shared.data(for: request)
-        let status = (response as? HTTPURLResponse)?.statusCode
-        guard status == 200 else { throw Error.tokenExchangeFailed(statusCode: status) }
-
-        struct Response: Decodable {
-            let accessToken: String
-            let refreshToken: String
-            let expiresIn: TimeInterval
-        }
-        let decoder = JSONDecoder()
-        decoder.keyDecodingStrategy = .convertFromSnakeCase
-        let body = try decoder.decode(Response.self, from: data)
-
-        return YNABTokens(
-            accessToken: body.accessToken,
-            refreshToken: body.refreshToken,
-            expiresAt: now.addingTimeInterval(body.expiresIn)
-        )
+        request.httpBody = try JSONEncoder().encode(body)
+        let (data, response) = try await self.data(for: request)
+        return (data, response as? HTTPURLResponse)
     }
+}
 
+private extension String {
     static func randomURLSafeString() -> String {
         var bytes = [UInt8](repeating: 0, count: 32)
         let status = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
@@ -105,6 +151,7 @@ private extension YNABOAuthClient {
             .replacingOccurrences(of: "=", with: "")
     }
 }
+
 
 private extension URL {
     static func ynabAuthorize(state: String, codeChallenge: String) -> Self {
