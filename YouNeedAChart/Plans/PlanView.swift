@@ -30,7 +30,16 @@ struct PlanView: View {
                                 .tag(category.id)
                             }
                         } header: {
-                            Text(categoryGroup.name)
+                            HStack {
+                                Text(categoryGroup.name)
+                                if editMode.isEditing {
+                                    Spacer()
+                                    Button("Select all") {
+                                        selectedCategories.formUnion(categoryGroup.categories.map(\.id))
+                                    }
+                                    .font(.subheadline)
+                                }
+                            }
                         }
                     }
                 }
