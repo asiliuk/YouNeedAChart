@@ -1,7 +1,4 @@
 {
-  "features" : [
-    "refractivity"
-  ],
   "fill-specializations" : [
     {
       "value" : "system-light"
@@ -16,36 +13,8 @@
       "blur-material" : null,
       "layers" : [
         {
-          "blend-mode" : "normal",
-          "fill" : "none",
-          "glass" : true,
-          "hidden" : false,
-          "image-name" : "lg-glyphs.svg",
-          "name" : "lg-glyphs",
-          "opacity" : 1
-        }
-      ],
-      "lighting" : "individual",
-      "refractivity" : {
-        "depth" : 0,
-        "enabled" : true,
-        "strength" : 1
-      },
-      "shadow" : {
-        "kind" : "neutral",
-        "opacity" : 0.5
-      },
-      "specular" : true,
-      "translucency" : {
-        "enabled" : true,
-        "value" : 0.3
-      }
-    },
-    {
-      "layers" : [
-        {
-          "image-name" : "lg-tiles.svg",
-          "name" : "lg-tiles"
+          "image-name" : "glyphs 2.svg",
+          "name" : "glyphs 2"
         }
       ],
       "shadow" : {
@@ -53,7 +22,7 @@
         "opacity" : 0.5
       },
       "translucency" : {
-        "enabled" : true,
+        "enabled" : false,
         "value" : 0.3
       }
     }
