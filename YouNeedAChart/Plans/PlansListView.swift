@@ -38,6 +38,19 @@ struct PlansListView: View {
                 }
             }
             .navigationTitle("Plans")
+            .toolbar {
+                if ynabSession.isSignedIn {
+                    ToolbarItem(placement: .primaryAction) {
+                        Menu("Account", systemImage: "person.circle") {
+                            Button("Log Out", role: .destructive) {
+                                ynabSession.logout()
+                                plans = []
+                                path = NavigationPath()
+                            }
+                        }
+                    }
+                }
+            }
         }
         .task {
             guard ynabSession.isSignedIn else { return }
