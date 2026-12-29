@@ -4,7 +4,7 @@ import AuthenticationServices
 import Dependencies
 
 struct PlanView: View {
-    private enum Route: Hashable {
+    fileprivate enum Route: Hashable {
         case category(id: String)
         case categories(Set<String>)
     }
@@ -22,25 +22,11 @@ struct PlanView: View {
             if let response {
                 ForEach(response.categoryGroups, id: \.id) { categoryGroup in
                     if !categoryGroup.internal {
-                        Section {
-                            ForEach(categoryGroup.categories, id: \.id) { category in
-                                NavigationLink(value: Route.category(id: category.id)) {
-                                    CategoryRow(category: category)
-                                }
-                                .tag(category.id)
-                            }
-                        } header: {
-                            HStack {
-                                Text(categoryGroup.name)
-                                if editMode.isEditing {
-                                    Spacer()
-                                    Button("Select all") {
-                                        selectedCategories.formUnion(categoryGroup.categories.map(\.id))
-                                    }
-                                    .font(.subheadline)
-                                }
-                            }
-                        }
+                        CategoryGroupView(
+                            isEditing: editMode.isEditing,
+                            categoryGroup: categoryGroup,
+                            selectedCategories: $selectedCategories
+                        )
                     }
                 }
             } else {
@@ -118,6 +104,55 @@ struct PlanView: View {
             }
         } catch {
             print("Failed to get categories. \(error.localizedDescription)")
+        }
+    }
+}
+
+private struct CategoryGroupView: View {
+    let isEditing: Bool
+    let categoryGroup: CategoryGroupWithCategories
+    @Binding var selectedCategories: Set<String>
+    @State var isExpanded = true
+
+    var body: some View {
+        Section(isExpanded: $isExpanded) {
+            ForEach(categoryGroup.categories, id: \.id) { category in
+                NavigationLink(value: PlanView.Route.category(id: category.id)) {
+                    CategoryRow(category: category)
+                }
+                .tag(category.id)
+            }
+        } header: {
+            HStack {
+                Text(categoryGroup.name)
+                Spacer()
+
+                if isEditing {
+                    Group {
+                        let ids = categoryGroup.categories.map(\.id)
+                        if selectedCategories.isSuperset(of: ids) {
+                            Button("Deselect all") {
+                                selectedCategories.subtract(ids)
+                            }
+                        } else {
+                            Button("Select all") {
+                                selectedCategories.formUnion(ids)
+                            }
+                        }
+                    }
+                    .font(.callout)
+                    .bold()
+                }
+
+                Button {
+                    withAnimation(.snappy) {
+                        isExpanded.toggle()
+                    }
+                } label: {
+                    Image(systemName: "chevron.up")
+                        .rotationEffect(.degrees(isExpanded ? 180 : 0))
+                }
+            }
         }
     }
 }
