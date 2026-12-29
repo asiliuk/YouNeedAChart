@@ -74,7 +74,7 @@ struct PlansListView: View {
             plans = try await ynabSession.perform { try await $0.plans.plans(includeAccounts: false) }
 
             // Preselect first plan
-            if plans.count == 1, let id = plans.first?.id {
+            if let id = plans.first?.id {
                 path.append(Route.plan(id: id))
             }
         } catch {
