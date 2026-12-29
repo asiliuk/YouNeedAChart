@@ -21,7 +21,7 @@ struct PlanView: View {
         List(selection: $selectedCategories) {
             if let response {
                 ForEach(response.categoryGroups, id: \.id) { categoryGroup in
-                    if !categoryGroup.internal {
+                    if !categoryGroup.isInternalMasterCategory, !categoryGroup.categories.isEmpty {
                         CategoryGroupView(
                             isEditing: editMode.isEditing,
                             categoryGroup: categoryGroup,
@@ -172,5 +172,11 @@ private struct CategoryRow: View {
         .foregroundStyle(
             category.hidden ? .secondary : .primary
         )
+    }
+}
+
+private extension CategoryGroupWithCategories {
+    var isInternalMasterCategory: Bool {
+        `internal` && name == "Internal Master Category"
     }
 }
