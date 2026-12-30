@@ -86,6 +86,7 @@ struct MonthsChart: View {
             }
         }
         .chartXSelection(value: $selectedMonth)
+        .sensoryFeedback(.selection, trigger: selectedMonth)
     }
 
     private var chartData: [MonthSummary] {
