@@ -24,10 +24,7 @@ struct PlanView: View {
     var body: some View {
         List(selection: $selectedCategories) {
             if let response {
-                Section("Income vs Expense") {
-                    MonthsChart(months: response.months.months, currencyFormat: plan.currencyFormat)
-                        .frame(height: 300)
-                }
+                IncomeAndExpenseSection(months: response.months.months, currencyFormat: plan.currencyFormat)
 
                 ForEach(response.categories.categoryGroups, id: \.id) { categoryGroup in
                     if !categoryGroup.isInternalMasterCategory, !categoryGroup.categories.isEmpty {
@@ -191,6 +188,32 @@ private struct CategoryRow: View {
         .foregroundStyle(
             category.hidden ? .secondary : .primary
         )
+    }
+}
+
+private struct IncomeAndExpenseSection: View {
+    @State private var showingDiff = false
+    let months: [MonthSummary]
+    let currencyFormat: CurrencyFormat?
+
+    var body: some View {
+        Section {
+            Group {
+                if showingDiff {
+                    MonthsDiffChart(months: months, currencyFormat: currencyFormat)
+                } else {
+                    MonthsChart(months: months, currencyFormat: currencyFormat)
+                }
+            }
+            .frame(height: 200)
+        } header: {
+            HStack {
+                Text("Income vs Expense")
+                Spacer()
+                Toggle("Diff", isOn: $showingDiff)
+                    .toggleStyle(.button)
+            }
+        }
     }
 }
 
