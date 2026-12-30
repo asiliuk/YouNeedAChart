@@ -13,14 +13,23 @@ struct PlanView: View {
     @Binding var path: NavigationPath
 
     @Dependency(\.ynabSession) var ynabSession
-    @State private var response: CategoriesResponse?
+    private struct Response {
+        var categories: CategoriesResponse
+        var months: MonthsResponse
+    }
+    @State private var response: Response?
     @State private var selectedCategories: Set<String> = []
     @State private var editMode: EditMode = .inactive
 
     var body: some View {
         List(selection: $selectedCategories) {
             if let response {
-                ForEach(response.categoryGroups, id: \.id) { categoryGroup in
+                Section("Income vs Expense") {
+                    MonthsChart(months: response.months.months, currencyFormat: plan.currencyFormat)
+                        .frame(height: 300)
+                }
+
+                ForEach(response.categories.categoryGroups, id: \.id) { categoryGroup in
                     if !categoryGroup.isInternalMasterCategory, !categoryGroup.categories.isEmpty {
                         CategoryGroupView(
                             isEditing: editMode.isEditing,
@@ -87,7 +96,7 @@ struct PlanView: View {
     }
 
     private func category(id: String) -> SwiftYNAB.Category? {
-        response?.categoryGroups
+        response?.categories.categoryGroups
             .lazy
             .flatMap { $0.categories }
             .first(where: { $0.id == id })
@@ -97,9 +106,19 @@ struct PlanView: View {
         guard response == nil else { return }
         do {
             response = try await ynabSession.perform { ynab in
-                try await ynab.categories.categories(
+                let categories = try await ynab.categories.categories(
                     planId: plan.id,
-                    lastKnowledgeOfServer: response?.serverKnowledge
+                    lastKnowledgeOfServer: response?.categories.serverKnowledge
+                )
+
+                let months = try await ynab.months.months(
+                    planId: plan.id,
+                    lastKnowledgeOfServer: response?.months.serverKnowledge
+                )
+
+                return Response(
+                    categories: categories,
+                    months: months
                 )
             }
         } catch {
