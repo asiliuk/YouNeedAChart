@@ -33,9 +33,15 @@ struct MonthsChart: View {
 
             if let selectedMonth, let summary = months.first(where: { $0.month == selectedMonth }) {
                 RuleMark(x: .value("Month", selectedMonth))
-                    .foregroundStyle(.gray.opacity(0.4))
-                    .annotation(position: .top,
-                                overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
+                    .foregroundStyle(.secondary)
+                    .annotation(
+                        position: .top,
+                        spacing: 4,
+                        overflowResolution: .init(
+                            x: .fit(to: .chart),
+                            y: .fit(to: .chart)
+                        )
+                    ) {
                         VStack(alignment: .leading) {
                             if let date = Date.from(ynabISOMonth: selectedMonth) {
                                 Text(date, format: .dateTime.month(.wide)).font(.caption.bold())
@@ -44,6 +50,8 @@ struct MonthsChart: View {
                             Text("Spending: \(summary.activityFormatted ?? "--")")
                         }
                         .font(.caption)
+                        .fixedSize(horizontal: true, vertical: true)
+
                         .padding(10)
                         .background(in: RoundedRectangle(cornerRadius: 12))
                         .shadow(color: .black.opacity(0.12), radius: 6, y: 3)
@@ -78,7 +86,6 @@ struct MonthsChart: View {
             }
         }
         .chartXSelection(value: $selectedMonth)
-        .padding(.top, 60)
     }
 
     private var chartData: [MonthSummary] {
