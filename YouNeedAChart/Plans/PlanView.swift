@@ -48,7 +48,7 @@ struct PlanView: View {
             case .categories(let ids):
                 MultiCategoryDetailsView(
                     categories: ids.compactMap { category(id: $0) },
-                    currencyFormatter: plan.currencyFormat.map { CurrencyFormatter(currencyFormat: $0) }
+                    currencyFormat: plan.currencyFormat
                 )
             }
         }
