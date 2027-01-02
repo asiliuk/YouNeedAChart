@@ -100,9 +100,11 @@ struct MultiCategoryDetailsView: View {
     }
 }
 
+#if DEBUG
 #Preview {
     MultiCategoryDetailsView(
         categories: .preview,
         currencyFormat: .preview
     )
 }
+#endif

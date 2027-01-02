@@ -289,6 +289,7 @@ private extension [MonthSummary] {
     }
 }
 
+#if DEBUG
 #Preview("Income vs Expense", traits: .sizeThatFitsLayout) {
     MonthsChart(months: .preview, currencyFormat: .preview)
         .frame(width: 400, height: 200)
@@ -303,3 +304,4 @@ private extension [MonthSummary] {
     MonthsWaterfallDiffChart(months: .preview, currencyFormat: .preview)
         .frame(width: 400, height: 200)
 }
+#endif
