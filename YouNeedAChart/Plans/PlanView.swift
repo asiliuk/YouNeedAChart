@@ -192,17 +192,26 @@ private struct CategoryRow: View {
 }
 
 private struct IncomeAndExpenseSection: View {
-    @State private var showingDiff = false
+    private enum Style: Hashable {
+        case bars
+        case diff
+        case waterfall
+    }
+
+    @State private var style: Style = .bars
     let months: [MonthSummary]
     let currencyFormat: CurrencyFormat?
 
     var body: some View {
         Section {
             Group {
-                if showingDiff {
-                    MonthsDiffChart(months: months, currencyFormat: currencyFormat)
-                } else {
+                switch style {
+                case .bars:
                     MonthsChart(months: months, currencyFormat: currencyFormat)
+                case .diff:
+                    MonthsDiffChart(months: months, currencyFormat: currencyFormat)
+                case .waterfall:
+                    MonthsWaterfallDiffChart(months: months, currencyFormat: currencyFormat)
                 }
             }
             .frame(height: 200)
@@ -210,8 +219,11 @@ private struct IncomeAndExpenseSection: View {
             HStack {
                 Text("Income vs Expense")
                 Spacer()
-                Toggle("Diff", isOn: $showingDiff)
-                    .toggleStyle(.button)
+                Picker("Style", selection: $style) {
+                    Text("Bars").tag(Style.bars)
+                    Text("Diff").tag(Style.diff)
+                    Text("Waterfall").tag(Style.waterfall)
+                }
             }
         }
     }

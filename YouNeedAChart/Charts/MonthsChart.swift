@@ -92,7 +92,7 @@ struct MonthsDiffChart: View {
 
     var body: some View {
         Chart{
-            ForEach(months.recent(6), id: \.month) { month in
+            ForEach(months.recent(12), id: \.month) { month in
                 BarMark(
                     x: .value("Month", month.month),
                     y: .value("Amount", month.income + month.activity),
@@ -147,6 +147,116 @@ struct MonthsDiffChart: View {
     }
 }
 
+struct MonthsWaterfallDiffChart: View {
+    @Dependency(\.calendar) var calendar
+    @Dependency(\.date.now) var now
+
+    let months: [MonthSummary]
+    let currencyFormat: CurrencyFormat?
+    var currencyFormatter: CurrencyFormatter? { currencyFormat.map(CurrencyFormatter.init) }
+    @State private var selectedMonth: String?
+
+    private struct Entry: Identifiable {
+        var id: String { month }
+        let month: String
+        let start: Int
+        let end: Int
+    }
+
+    var body: some View {
+        Chart{
+            ForEach(entries) { entry in
+                let up = entry.end >= entry.start
+
+                BarMark(
+                    x: .value("Month", entry.month),
+                    yStart: .value("Before", entry.start),
+                    yEnd: .value("After", entry.end),
+                    width: .ratio(0.9)
+                )
+                .foregroundStyle(up ? Color.green : Color.red)
+                .cornerRadius(3)
+            }
+
+            ForEach(entries) { entry in
+                LineMark(x: .value("Month", entry.month),
+                         y: .value("Trend", entry.end))
+                .foregroundStyle(selectedMonth == nil ? Color.primary : Color.primary.opacity(0.2))
+                .lineStyle(StrokeStyle(lineWidth: 2))
+                .interpolationMethod(.cardinal)
+
+                if selectedMonth == nil {
+                    PointMark(
+                        x: .value("Month", entry.month),
+                        y: .value("Trend", entry.end)
+                    )
+                    .foregroundStyle(Color.primary)
+                }
+            }
+
+            if let selectedMonth, let entry = entries.first(where: { $0.month == selectedMonth }) {
+                RuleMark(x: .value("Month", selectedMonth))
+                    .foregroundStyle(.secondary)
+
+                let diff = entry.end - entry.start
+
+                PointMark(
+                    x: .value("Month", entry.month),
+                    y: .value("Trend", entry.end)
+                )
+                .foregroundStyle(Color.primary)
+                .symbolSize(70)
+                .annotation(
+                    position: diff > 0 ? .top : .bottom,
+                    spacing: 4,
+                    overflowResolution: .init(y: .fit(to: .chart))
+                ) {
+                    Text(currencyFormat?.compactString(fromMilliunits: diff, alwaysShowSign: true) ?? "--")
+                        .font(.caption2.bold())
+                        .foregroundStyle(Color.primary)
+                        .padding(4)
+                        .background(.background, in: Capsule())
+                        .shadow(radius: 5)
+                }
+            }
+        }
+        .chartYAxis {
+            AxisMarks { value in
+
+                AxisGridLine()
+
+                AxisValueLabel {
+                    if let number = value.as(Int.self), let formatted = currencyFormat?.compactString(fromMilliunits: number) {
+                        Text(formatted)
+                    }
+                }
+            }
+        }
+        .chartXAxis {
+            AxisMarks(values: .automatic) { value in
+                AxisValueLabel {
+                    if let iso = value.as(String.self), let date = Date.from(ynabISOMonth: iso) {
+                        Text(date, format: .dateTime.month(.abbreviated))
+                    }
+                }
+            }
+        }
+        .chartXSelection(value: $selectedMonth)
+        .sensoryFeedback(.selection, trigger: selectedMonth)
+    }
+
+    private var entries: [Entry] {
+        months.recent(12).reduce(into: []) { partialResult, month in
+            let previousEnd = partialResult.last?.end ?? 0
+            partialResult.append(Entry(
+                month: month.month,
+                start: previousEnd,
+                end: previousEnd + month.income + month.activity
+            ))
+        }
+    }
+}
+
 private struct RulerAnnotation<Content: View>: View {
     @ViewBuilder var content: Content
 
@@ -179,10 +289,17 @@ private extension [MonthSummary] {
     }
 }
 
-#Preview(traits: .sizeThatFitsLayout) {
+#Preview("Income vs Expense", traits: .sizeThatFitsLayout) {
     MonthsChart(months: .preview, currencyFormat: .preview)
         .frame(width: 400, height: 200)
+}
 
+#Preview("Diff", traits: .sizeThatFitsLayout) {
     MonthsDiffChart(months: .preview, currencyFormat: .preview)
+        .frame(width: 400, height: 200)
+}
+
+#Preview("Waterfall", traits: .sizeThatFitsLayout) {
+    MonthsWaterfallDiffChart(months: .preview, currencyFormat: .preview)
         .frame(width: 400, height: 200)
 }
